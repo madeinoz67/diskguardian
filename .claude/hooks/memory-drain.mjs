@@ -74,11 +74,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { validate, opIdFor, explain, WRITTEN_FIELDS, IDENTITY_FIELDS } from './memory-schema.mjs'
 import { paths, acquireLock, readPrefix, spliceConsumed, appendRecords, writeReceipt, readReceipt } from './memory-ledger.mjs'
+import { loadMemoryConfig, pickCredential } from './memory-config.mjs'
 
 const P = paths()
+const CONFIG = loadMemoryConfig()
 const DRY = process.argv.includes('--dry-run')
 const HOOK = process.argv.includes('--hook')
-const BASE = argOf('--base') || process.env.MUNINN_MCP_URL || 'http://127.0.0.1:8750/mcp'
+const BASE = argOf('--base') || process.env.MUNINN_MCP_URL || CONFIG.base
 const MAX = Number(argOf('--max') || process.env.MUNINN_DRAIN_MAX || 500)
 const TRIGGER = argOf('--trigger') || (HOOK ? 'hook' : 'manual')
 const DEBOUNCE_MIN = Number(argOf('--debounce') || 0)
@@ -99,15 +101,13 @@ function argOf(flag) {
   return i !== -1 ? process.argv[i + 1] : null
 }
 
-// Same credential convention the flush tooling uses: a per-vault key file, then the
+// Credential order: the env var named by tokenEnv in .claude/memory-config.json (the
+// login shell fills it from the macOS keychain), then the per-vault key file, then the
 // process-wide token. Never invent one, and never write without one.
 function tokenFor(vault) {
   const keyFile = join(homedir(), '.muninn', 'flush-keys', `${vault}.token`)
-  if (existsSync(keyFile)) {
-    const t = readFileSync(keyFile, 'utf8').trim()
-    if (t) return t
-  }
-  return process.env.MUNINN_MCP_TOKEN || process.env.MUNINN_TOKEN || null
+  const keyToken = existsSync(keyFile) ? readFileSync(keyFile, 'utf8').trim() || null : null
+  return pickCredential(vault, CONFIG, process.env, keyToken)
 }
 
 let rpcSeq = 0
@@ -237,7 +237,7 @@ async function run(receipt) {
       const token = tokenFor(p.vault)
       if (!token) {
         // Transient by nature: a credential can appear. Keep the line.
-        failed.push({ line: no, why: `no credential for vault '${p.vault}' (~/.muninn/flush-keys/${p.vault}.token or MUNINN_MCP_TOKEN)` })
+        failed.push({ line: no, why: `no credential for vault '${p.vault}' (set ${CONFIG.tokenEnv || 'MUNINN_MCP_TOKEN'}, or ~/.muninn/flush-keys/${p.vault}.token)` })
         retained.push(raw)
         continue
       }
