@@ -6,6 +6,10 @@ regenerates it on every merge to `main` and on every release tag.
 
 ## [Unreleased]
 
+### Features
+
+- feat(memory): read the drain token from the keychain-backed env var ([#49](https://github.com/madeinoz67/diskguardian/pull/49)) by @madeinoz67
+
 ### Documentation
 
 - Say what actually ships in Status, and how much of it is proven ([#30](https://github.com/madeinoz67/diskguardian/pull/30)) by @madeinoz67
