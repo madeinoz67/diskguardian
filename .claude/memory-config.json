@@ -1,0 +1,5 @@
+{
+  "vault": "diskguardian",
+  "base": "http://127.0.0.1:8125/mcp",
+  "tokenEnv": "MUNINN_DISKGUARDIAN_MCP_TOKEN"
+}
